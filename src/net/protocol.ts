@@ -1,25 +1,26 @@
 import * as z from 'zod'
 
+const ErrorSchema = z.enum([
+  'INTERNAL_ERROR',
+  'INVALID_FORMAT',
+  'UNKNOWN_OBJECT',
+  'UNFINDABLE_OBJECT',
+  'INVALID_HANDSHAKE',
+  'INVALID_TX_OUTPOINT',
+  'INVALID_TX_SIGNATURE',
+  'INVALID_TX_CONSERVATION',
+  'INVALID_BLOCK_COINBASE',
+  'INVALID_BLOCK_TIMESTAMP',
+  'INVALID_BLOCK_POW',
+  'INVALID_GENESIS'
+])
 export const ErrorMessageSchema = z.object({
   type: z.literal('error'),
-  name: z.enum([
-    'INTERNAL_ERROR',
-    'INVALID_FORMAT',
-    'UNKNOWN_OBJECT',
-    'UNFINDABLE_OBJECT',
-    'INVALID_HANDSHAKE',
-    'INVALID_TX_OUTPOINT',
-    'INVALID_TX_SIGNATURE',
-    'INVALID_TX_CONSERVATION',
-    'INVALID_BLOCK_COINBASE',
-    'INVALID_BLOCK_TIMESTAMP',
-    'INVALID_BLOCK_POW',
-    'INVALID_GENESIS'
-  ]),
+  name: ErrorSchema,
   description: z.string()
 })
 export type ErrorMessage = z.infer<typeof ErrorMessageSchema>
-
+export type MarabuError = z.infer<typeof ErrorSchema>
 export const HelloMessageSchema = z.object({
   type: z.literal('hello'),
   version: z.string().regex(/^\d+\.\d+\.\d+$/),

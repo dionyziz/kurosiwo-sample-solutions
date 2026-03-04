@@ -1,6 +1,7 @@
 import { Socket } from 'net'
-import { log } from './log'
+import { log } from '../log'
 import assert from 'node:assert'
+import canonicalize from 'canonicalize'
 
 // Generic network Peer class for any protocol that uses
 // TCP with newline-delimited JSON messages.
@@ -10,6 +11,7 @@ export class Peer {
   log
 
   protected onNetworkMessage(message: any) {}
+  protected onParseError(description: string) {}
 
   protected error(description: string) {
     this.log.error(description)
@@ -24,11 +26,18 @@ export class Peer {
       message = JSON.parse(networkMessage)
     }
     catch (e) {
-      this.error(`Invalid JSON message: ${networkMessage}`)
-      return
+      return this.onParseError(`Invalid JSON message: ${networkMessage}`)
     }
     this.log.debug(`Parsed JSON message`)
     this.onNetworkMessage(message)
+  }
+  sendMessage(message: object) {
+    const networkMessage = canonicalize(message)
+
+    if (networkMessage === undefined) {
+      return this.error(`Failed to JSON serialize message ${message}`)
+    }
+    this.socket.write(`${networkMessage}\n`)
   }
   constructor(socket: Socket) {
     const remoteAddr = `${socket.remoteAddress}:${socket.remotePort}`

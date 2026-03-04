@@ -7,7 +7,8 @@ const ConfigSchema = z.object({
   AGENT_VERSION: z.string().default('1.0.0'),
   AGENT_AUTHOR: z.string().default('Dionysis Zindros <dionyziz@commonprefix.com>'),
 
-  IP_RETRIEVAL_SERVICE: z.url({ protocol: /^https$/ }).default('https://ifconfig.me/ip')
+  IP_RETRIEVAL_SERVICE: z.url({ protocol: /^https$/ }).default('https://ifconfig.me/ip'),
+  TARGET_NUM_CONNECTIONS: z.coerce.number().default(8)
 })
 
-export const conf = ConfigSchema.parse(process.env)
+export default ConfigSchema.parse(process.env)

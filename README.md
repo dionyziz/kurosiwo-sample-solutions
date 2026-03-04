@@ -1,4 +1,12 @@
-# kurosiwo
+# Kuro Siwo
+
+A Marabu node. See the [Marabu Protocol Description](https://marabu.com/protocol).
+
+# Installing and running
+
+This client is designed to run with the *canary* version of `bun`,
+because it uses Stage 3 decorators.
+Use `bun upgrade --canary` to get the latest canary version of `bun`.
 
 To install dependencies:
 
@@ -11,5 +19,3 @@ To run:
 ```bash
 bun run index.ts
 ```
-
-This project was created using `bun init` in bun v1.3.9. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
