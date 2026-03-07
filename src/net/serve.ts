@@ -12,6 +12,7 @@ export async function run() {
   log.info(`Discovered self public IP: ${myPublicIP}`)
 
   let peerManager = new PeerManager(myPublicIP)
+  await peerManager.restore()
 
   const server = createServer(socket => {
     const peer = new MarabuPeer(socket, peerManager)
@@ -19,4 +20,6 @@ export async function run() {
 
   server.listen(conf.SERVER_PORT, conf.SERVER_HOST)
   log.info(`Listening for connections on ${conf.SERVER_HOST}:${conf.SERVER_PORT}`)
+
+  peerManager.connectSufficiently()
 }

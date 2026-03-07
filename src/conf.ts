@@ -8,7 +8,15 @@ const ConfigSchema = z.object({
   AGENT_AUTHOR: z.string().default('Dionysis Zindros <dionyziz@commonprefix.com>'),
 
   IP_RETRIEVAL_SERVICE: z.url({ protocol: /^https$/ }).default('https://ifconfig.me/ip'),
-  TARGET_NUM_CONNECTIONS: z.coerce.number().default(8)
+  TARGET_NUM_CONNECTIONS: z.coerce.number().default(8),
+
+  PEERS_FILE: z.string().default('peers.json'),
+  BOOTSTRAP_PEERS: z.string()
+    .default('95.179.158.137:18018,95.179.132.22:18018,45.32.235.245:18018')
+    .transform(s => s? s.split(','): []),
+  MAX_PEERS_PER_NEIGHBOUR: z.coerce.number().default(8),
+
+  LOG_LEVEL: z.string().default('debug')
 })
 
 export default ConfigSchema.parse(process.env)

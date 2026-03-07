@@ -2,6 +2,7 @@ import { Socket } from 'net'
 import { log } from '../log'
 import assert from 'node:assert'
 import canonicalize from 'canonicalize'
+import { type addr } from './util'
 
 // Generic network Peer class for any protocol that uses
 // TCP with newline-delimited JSON messages.
@@ -40,7 +41,18 @@ export class Peer {
     this.socket.write(`${networkMessage}\n`)
   }
   constructor(socket: Socket) {
-    const remoteAddr = `${socket.remoteAddress}:${socket.remotePort}`
+    let remoteAddr
+
+    if (socket.readyState === 'open') {
+      remoteAddr = `${socket.remoteAddress}:${socket.remotePort}`
+    }
+    else {
+      remoteAddr = `(unknown)`
+      socket.on('connect', () => {
+        remoteAddr = `${socket.remoteAddress}:${socket.remotePort}`
+        this.log = log.child({ peer: remoteAddr })
+      })
+    }
 
     this.log = log.child({ peer: remoteAddr })
     this.log.info(`New connection`)

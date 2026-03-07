@@ -59,7 +59,7 @@ export class MarabuPeer extends Peer {
     catch (e) {
       if (e instanceof z.ZodError) {
         // we don't understand this message type... yet
-        this.log.warn(`Unrecognized message: ${message}. Issues: ${e.issues}`)
+        this.log.warn({ message, issues: e.issues }, 'Unrecognized message')
       }
       else {
         this.onParseError(`Unknown error when parsing protocol message: ${message}`)
@@ -101,7 +101,8 @@ export class MarabuPeer extends Peer {
   @handle('peers')
   handlePeers(message: PeersMessage) {
     this.log.info(`Peer reported known peers: ${message.peers}`)
-    this.peerManager.addKnownPeers(message.peers)
+    const peersToStore: string[] = message.peers.slice(0, conf.MAX_PEERS_PER_NEIGHBOUR)
+    this.peerManager.addKnownPeers(peersToStore)
   }
   @handle('error')
   handleError(message: ErrorMessage) {
@@ -123,11 +124,13 @@ export class MarabuPeer extends Peer {
     this.sendMessage(getPeersMessage)
   }
   sendPeers() {
+    const peers = this.peerManager.getKnownPeerAddrs()
     this.log.info('Sending our list of known peers')
     const peersMessage: PeersMessage = {
       type: 'peers',
-      peers: this.peerManager.getKnownPeerAddrs()
+      peers
     }
+    this.log.debug({ peers }, 'Our known peers')
     this.sendMessage(peersMessage)
   }
   sendError(name: MarabuError, description: string) {

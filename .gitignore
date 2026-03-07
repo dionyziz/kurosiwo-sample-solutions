@@ -1,3 +1,10 @@
+# AI files
+.cursor
+CLAUDE.md
+
+# Kuro Siwo files
+peers.json
+
 # dependencies (bun install)
 node_modules
 

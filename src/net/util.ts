@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { log } from '../log'
-import { isV4, isV6, isPrivateIP } from 'range_check'
+import { isV4, isV6, isPrivateIP, storeIP } from 'range_check'
 import dns from 'dns'
 
 export type addr = [string, number] // [host, port]
@@ -25,22 +25,27 @@ export async function parseAddr(peerAddr: string): Promise<addr> {
 
   if (isV4(host)) {
     log.debug(`Host "${host}" is a valid IPv4`)
+    host = storeIP(host)
   }
   else {
-    if (host[0] !== '[' || host[host.length - 1] !== ']') {
-      throw new Error('Invalid IPv6')
-    }
-    const ipv6 = host.slice(1, -1)
-    if (isV6(ipv6)) {
-      log.debug(`Host "${host}" is a valid IPv6`)
-      host = ipv6
+    if (host[0] === '[' && host[host.length - 1] === ']') {
+      const ipv6 = host.slice(1, -1)
+      if (isV6(ipv6)) {
+        log.debug(`Host "${host}" is a valid IPv6`)
+        host = ipv6
+        host = storeIP(host)
+      }
+      else {
+        throw new Error(`Invalid IPv6 "${ipv6}"`)
+      }
     }
     else {
       try {
         z.hostname().parse(host)
         log.debug(`Host "${host}" is a valid hostname`)
         try {
-          await dns.promises.lookup(host)
+          const lookup = await dns.promises.lookup(host)
+          host = storeIP(lookup.address)
         }
         catch (e) {
           throw new Error(`Could not resolve "${host}"`)
@@ -50,6 +55,9 @@ export async function parseAddr(peerAddr: string): Promise<addr> {
         throw new Error(`Address "${peerAddr}" has invalid host`)
       }
     }
+  }
+  if (host === null) {
+    throw new Error(`Failed to canonicalize address "${peerAddr}" for storage`)
   }
   return [host, port]
 }
