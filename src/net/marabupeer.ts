@@ -13,6 +13,7 @@ import * as semver from 'semver'
 import { Socket } from 'net'
 import type { PeerManager } from './peermanager'
 import { log } from '../log'
+import canonicalize from 'canonicalize'
 
 const PROTOCOL_VERSION = '0.10.0'
 const PROTOCOL_COMPATIBLE_VERSIONS = '0.10.x'
@@ -58,12 +59,14 @@ export class MarabuPeer extends Peer {
     }
     catch (e) {
       if (e instanceof z.ZodError) {
-        // we don't understand this message type... yet
-        this.log.warn({ message, issues: e.issues }, 'Unrecognized message')
+        const tree = z.treeifyError<Message>(e as z.ZodError<Message>)
+        if (tree.properties?.type?.errors?.includes('Invalid input')) {
+          // we don't understand this message type... yet
+          this.log.warn({ message, issues: e.issues }, 'Unrecognized message')
+          return
+        }
       }
-      else {
-        this.onParseError(`Unknown error when parsing protocol message: ${message}`)
-      }
+      this.onParseError(`Unknown error when parsing protocol message: ${canonicalize(message)}`)
       return
     }
     this.log.debug(`Parsed protocol message`)
@@ -76,7 +79,7 @@ export class MarabuPeer extends Peer {
   dispatchMessage(message: Message) {
     const handler = handlers.get(message.type)
     if (!this.handshook && message.type !== 'hello') {
-      return this.error(`Received a message of type ${message.type} prior to handshake`, 'INVALID_HANDSHAKE')
+      return this.error(`Received a message of type "${message.type}" prior to handshake`, 'INVALID_HANDSHAKE')
     }
     if (handler === undefined) {
       return this.error(`No registered handler to handle message ${message}`)

@@ -14,26 +14,26 @@ const ErrorSchema = z.enum([
   'INVALID_BLOCK_POW',
   'INVALID_GENESIS'
 ])
-export const ErrorMessageSchema = z.object({
+export const ErrorMessageSchema = z.strictObject({
   type: z.literal('error'),
   name: ErrorSchema,
   description: z.string()
 })
 export type ErrorMessage = z.infer<typeof ErrorMessageSchema>
 export type MarabuError = z.infer<typeof ErrorSchema>
-export const HelloMessageSchema = z.object({
+export const HelloMessageSchema = z.strictObject({
   type: z.literal('hello'),
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   agent: z.string().optional()
 })
 export type HelloMessage = z.infer<typeof HelloMessageSchema>
 
-export const GetPeersMessageSchema = z.object({
+export const GetPeersMessageSchema = z.strictObject({
   type: z.literal('getpeers')
 })
 export type GetPeersMessage = z.infer<typeof GetPeersMessageSchema>
 
-export const PeersMessageSchema = z.object({
+export const PeersMessageSchema = z.strictObject({
   type: z.literal('peers'),
   peers: z.array(z.string())
 })
