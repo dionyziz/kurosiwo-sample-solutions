@@ -2,7 +2,7 @@ import type { Peer } from './peer'
 import { MarabuPeer } from './marabupeer'
 import { log } from '../log'
 import conf from '../conf'
-import { type addr, isPrivateAddr, parseAddr } from './util'
+import { type Addr, isPrivateAddr, parseAddr } from './util'
 import net from 'net'
 import * as fs from 'fs'
 import canonicalize from 'canonicalize'
@@ -27,7 +27,7 @@ export class PeerManager {
     const sanitizedAddrs = new Set<string>()
 
     for (let peerAddr of peerAddrs) {
-      let addr: addr
+      let addr: Addr
 
       log.debug(`Validating peer address ${peerAddr}`)
       try {
@@ -45,6 +45,7 @@ export class PeerManager {
       }
       catch (e) {
         log.warn(`Rejecting unresolvable address "${addr[0]}"`)
+        continue
       }
       const addrStr: string = `${addr[0]}:${addr[1]}`
       if (this.knownPeerAddrs.has(addrStr)) {
@@ -96,7 +97,7 @@ export class PeerManager {
       this.connect(await parseAddr(candidateAddr))
     }
   }
-  connect(addr: addr) {
+  connect(addr: Addr) {
     const [host, port] = addr
     const client = new net.Socket()
     client.connect(port, host)

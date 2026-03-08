@@ -2,17 +2,16 @@ import { Socket } from 'net'
 import { log } from '../log'
 import assert from 'node:assert'
 import canonicalize from 'canonicalize'
-import { type addr } from './util'
 
 // Generic network Peer class for any protocol that uses
 // TCP with newline-delimited JSON messages.
 // Handles basic logic such as defragmentation.
-export class Peer {
+export abstract class Peer {
   socket
   log
 
-  protected onNetworkMessage(message: any) {}
-  protected onParseError(description: string) {}
+  protected abstract onNetworkMessage(message: any): void
+  protected abstract onParseError(description: string): void
 
   protected error(description: string) {
     this.log.error(description)

@@ -3,10 +3,10 @@ import { log } from '../log'
 import { isV4, isV6, isPrivateIP, storeIP } from 'range_check'
 import dns from 'dns'
 
-export type addr = [string, number] // [host, port]
+export type Addr = [string, number] // [host, port]
 
 // Validate and parse a peer address from "host:port" into [host, port]
-export async function parseAddr(peerAddr: string): Promise<addr> {
+export async function parseAddr(peerAddr: string): Promise<Addr> {
   const addrParts = peerAddr.split(':')
 
   if (addrParts.length < 2) {
