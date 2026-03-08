@@ -62,7 +62,7 @@ export class MarabuPeer extends Peer {
         const tree = z.treeifyError<Message>(e as z.ZodError<Message>)
         if (tree.properties?.type?.errors?.includes('Invalid input')) {
           // we don't understand this message type... yet
-          this.log.warn({ message, issues: e.issues }, 'Unrecognized message')
+          this.onParseError(`Unrecognized message type`)
           return
         }
       }
