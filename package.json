@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "bun src/index.ts",
-    "build": "bun build src/index.ts --outdir dist --target node",
+    "build": "bun build --sourcemap src/index.ts --outdir dist --target node",
     "start": "bun run build && bun dist/index.js"
   },
   "devDependencies": {

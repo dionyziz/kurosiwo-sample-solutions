@@ -6,12 +6,13 @@ import { type addr, isPrivateAddr, parseAddr } from './util'
 import net from 'net'
 import * as fs from 'fs'
 import canonicalize from 'canonicalize'
+import * as z from 'zod'
 
 export class PeerManager {
   // connections contains all peers which I am currently connected to,
   // or those I am attempting a connection to
   connections: Set<Peer> = new Set<Peer>()
-  knownPeerAddrs = new Set<addr>()
+  knownPeerAddrs = new Set<string>()
   myPublicHost: string
 
   constructor(myPublicHost: string) {
@@ -19,18 +20,11 @@ export class PeerManager {
   }
   getKnownPeerAddrs(): string[] {
     const addrs = Array.from(this.knownPeerAddrs.values())
-    addrs.unshift([this.myPublicHost, conf.SERVER_PORT])
-
-    const peers: string[] = []
-
-    for (let addr of addrs) {
-      peers.push(`${addr[0]}:${addr[1]}`)
-    }
-
-    return peers
+    addrs.unshift(`${this.myPublicHost}:${conf.SERVER_PORT}`)
+    return addrs
   }
   async addKnownPeers(peerAddrs: string[]) {
-    const sanitizedAddrs = new Set<addr>()
+    const sanitizedAddrs = new Set<string>()
 
     for (let peerAddr of peerAddrs) {
       let addr: addr
@@ -52,12 +46,13 @@ export class PeerManager {
       catch (e) {
         log.warn(`Rejecting unresolvable address "${addr[0]}"`)
       }
-      if (this.knownPeerAddrs.has(addr)) {
+      const addrStr: string = `${addr[0]}:${addr[1]}`
+      if (this.knownPeerAddrs.has(addrStr)) {
         log.debug(`Peer is already known`)
         continue
       }
       log.info(`Discovered new peer ${peerAddr}`)
-      sanitizedAddrs.add(addr)
+      sanitizedAddrs.add(addrStr)
     }
     let numPeersBefore = this.knownPeerAddrs.size
     this.knownPeerAddrs = this.knownPeerAddrs.union(sanitizedAddrs)
@@ -66,26 +61,26 @@ export class PeerManager {
     if (numPeersAfter > numPeersBefore) {
       this.save()
     }
-    this.connectSufficiently()
+    await this.connectSufficiently()
   }
   addConnection(peer: Peer) {
     this.connections.add(peer)
   }
-  removeConnection(peer: Peer) {
+  async removeConnection(peer: Peer) {
     this.connections.delete(peer)
-    this.connectSufficiently()
+    await this.connectSufficiently()
   }
-  connectSufficiently() {
-    const connectedAddrs = new Set<addr>()
+  async connectSufficiently() {
+    const connectedAddrs = new Set<string>()
 
     for (let connection of this.connections) {
       if (connection.socket.remoteAddress === undefined
         || connection.socket.remotePort === undefined) {
         continue
       }
-      connectedAddrs.add([connection.socket.remoteAddress, connection.socket.remotePort])
+      connectedAddrs.add(`${connection.socket.remoteAddress}:${connection.socket.remotePort}`)
     }
-    const candidateAddrs = Array.from(this.knownPeerAddrs.difference(connectedAddrs))
+    const candidateAddrs: string[] = Array.from(this.knownPeerAddrs.difference(connectedAddrs))
     while (this.connections.size < conf.TARGET_NUM_CONNECTIONS) {
       log.debug(`We have ${this.connections.size} active connections, trying to increase our neighbours`)
       if (candidateAddrs.length === 0) {
@@ -98,7 +93,7 @@ export class PeerManager {
         throw new Error(`Expected to find missing candidate address at index ${index}`)
       }
       candidateAddrs.splice(index, 1)
-      this.connect(candidateAddr)
+      this.connect(await parseAddr(candidateAddr))
     }
   }
   connect(addr: addr) {
@@ -122,27 +117,22 @@ export class PeerManager {
   async restore() {
     log.debug(`Restoring peers from file`)
     let json: string
+    let peers: string[]
+
     try {
       json = fs.readFileSync(conf.PEERS_FILE, { encoding: 'utf8' })
+      peers = z.array(z.string()).parse(JSON.parse(json))
     }
     catch (e: any) {
       log.info(`Failed to read peers file ${conf.PEERS_FILE}. Initializing file.`)
-      let bootstrapAddrs: addr[] = []
+      let bootstrapAddrs: string[] = []
       for (let addrStr of conf.BOOTSTRAP_PEERS) {
-        bootstrapAddrs.push(await parseAddr(addrStr))
+        bootstrapAddrs.push(addrStr)
       }
       this.knownPeerAddrs = new Set(bootstrapAddrs)
       log.info(`Initialized peers file with ${bootstrapAddrs.length} bootstrapping peers`)
       this.save()
       return
-    }
-    let peers
-
-    try {
-      peers = JSON.parse(json)
-    }
-    catch (e: any) {
-      log.warn(`Failed to parse peers file "${conf.PEERS_FILE}": ${e.message}`)
     }
     this.knownPeerAddrs = new Set(peers)
   }

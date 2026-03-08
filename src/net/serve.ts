@@ -21,5 +21,5 @@ export async function run() {
   server.listen(conf.SERVER_PORT, conf.SERVER_HOST)
   log.info(`Listening for connections on ${conf.SERVER_HOST}:${conf.SERVER_PORT}`)
 
-  peerManager.connectSufficiently()
+  await peerManager.connectSufficiently()
 }
