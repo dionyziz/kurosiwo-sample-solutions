@@ -6,7 +6,11 @@ import {
   type ErrorMessage,
   type GetPeersMessage,
   type PeersMessage,
-  type MarabuError
+  type IHaveObjectMessage,
+  type GetObjectMessage,
+  type ObjectMessage,
+  type MarabuError,
+  type MarabuObject
 } from './protocol'
 import * as z from 'zod'
 import * as semver from 'semver'
@@ -14,6 +18,7 @@ import { Socket } from 'net'
 import type { PeerManager } from './peermanager'
 import { log } from '../log'
 import canonicalize from 'canonicalize'
+import { hash, validateObject, objectManager } from '../objectmanager'
 
 const PROTOCOL_VERSION = '0.10.0'
 const PROTOCOL_COMPATIBLE_VERSIONS = '0.10.x'
@@ -57,7 +62,7 @@ export class MarabuPeer extends Peer {
     try {
       parsedMessage = MessageSchema.parse(message)
     }
-    catch (e) {
+    catch (e: any) {
       if (e instanceof z.ZodError) {
         const tree = z.treeifyError<Message>(e as z.ZodError<Message>)
         if (tree.properties?.type?.errors?.includes('Invalid input')) {
@@ -66,7 +71,7 @@ export class MarabuPeer extends Peer {
           return
         }
       }
-      this.onParseError(`Unknown error when parsing protocol message: ${canonicalize(message)}`)
+      this.onParseError(`Error "${e.message}" when parsing protocol message: ${canonicalize(message)}`)
       return
     }
     this.log.debug(`Parsed protocol message`)
@@ -112,6 +117,41 @@ export class MarabuPeer extends Peer {
     // log remote error and disconnect
     this.error(`Peer reports error ${message.name}: ${message.description}`)
   }
+  @handle('ihaveobject')
+  async handleIHaveObject(message: IHaveObjectMessage) {
+    if (!await objectManager.has(message.objectid)) {
+      this.sendGetObject(message.objectid)
+    }
+  }
+  @handle('getobject')
+  async handleGetObject(message: GetObjectMessage) {
+    let obj: MarabuObject | undefined
+
+    this.log.debug('Retrieving object from database')
+    obj = await objectManager.get(message.objectid)
+    this.log.debug('Retrieved object from database')
+
+    if (obj === undefined) {
+      this.sendError('UNFINDABLE_OBJECT', `Object with id ${message.objectid} not found`)
+      return
+    }
+    this.sendObject(obj)
+  }
+  @handle('object')
+  async handleObject(message: ObjectMessage) {
+    const [res, err, desc] = await validateObject(message.object)
+
+    if (err !== undefined && desc !== undefined) {
+      this.sendError(err, desc)
+      return
+    }
+    await objectManager.put(message.object)
+
+    // broadcast
+    for (let peer of this.peerManager.connections) {
+      peer.sendIHaveObject(hash(message.object))
+    }
+  }
   sendHello() {
     const helloMessage: HelloMessage = {
       type: 'hello',
@@ -135,6 +175,27 @@ export class MarabuPeer extends Peer {
     }
     this.log.debug({ peers }, 'Our known peers')
     this.sendMessage(peersMessage)
+  }
+  sendIHaveObject(objectid: string) {
+    const iHaveObjectMessage: IHaveObjectMessage = {
+      type: 'ihaveobject',
+      objectid
+    }
+    this.sendMessage(iHaveObjectMessage)
+  }
+  sendGetObject(objectid: string) {
+    const getObjectMessage: GetObjectMessage = {
+      type: 'getobject',
+      objectid
+    }
+    this.sendMessage(getObjectMessage)
+  }
+  sendObject(object: MarabuObject) {
+    const objectMessage: ObjectMessage = {
+      type: 'object',
+      object
+    }
+    this.sendMessage(objectMessage)
   }
   sendError(name: MarabuError, description: string) {
     const errorMessage: ErrorMessage = {

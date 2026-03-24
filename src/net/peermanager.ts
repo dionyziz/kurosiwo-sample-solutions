@@ -1,4 +1,3 @@
-import type { Peer } from './peer'
 import { MarabuPeer } from './marabupeer'
 import { log } from '../log'
 import conf from '../conf'
@@ -11,7 +10,7 @@ import * as z from 'zod'
 export class PeerManager {
   // connections contains all peers which I am currently connected to,
   // or those I am attempting a connection to
-  connections: Set<Peer> = new Set<Peer>()
+  connections: Set<MarabuPeer> = new Set<MarabuPeer>()
   knownPeerAddrs = new Set<string>()
   myPublicHost: string
 
@@ -64,10 +63,10 @@ export class PeerManager {
     }
     await this.connectSufficiently()
   }
-  addConnection(peer: Peer) {
+  addConnection(peer: MarabuPeer) {
     this.connections.add(peer)
   }
-  async removeConnection(peer: Peer) {
+  async removeConnection(peer: MarabuPeer) {
     this.connections.delete(peer)
     await this.connectSufficiently()
   }

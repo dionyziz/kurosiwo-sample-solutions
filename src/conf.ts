@@ -3,7 +3,7 @@ import * as z from 'zod'
 const ConfigSchema = z.object({
   SERVER_HOST: z.string().default('0.0.0.0'),
   SERVER_PORT: z.coerce.number().default(18018),
-  AGENT_NAME: z.string().trim().max(128).default('Kuro Siwo (pset1)'),
+  AGENT_NAME: z.string().trim().max(128).default('Kuro Siwo (pset2)'),
   AGENT_VERSION: z.string().default('1.0.0'),
   AGENT_AUTHOR: z.string().default('Dionysis Zindros <dionyziz@commonprefix.com>'),
 
