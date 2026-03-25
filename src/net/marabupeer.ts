@@ -23,7 +23,7 @@ import { hash, validateObject, objectManager } from '../objectmanager'
 const PROTOCOL_VERSION = '0.10.0'
 const PROTOCOL_COMPATIBLE_VERSIONS = '0.10.x'
 
-type MessageHandler<T> = (this: MarabuPeer, message: T) => void
+type MessageHandler<T> = (this: MarabuPeer, message: T) => Promise<void>
 // holds a list of methods that handle protocol messages,
 // one for each message type, for dispatching purposes
 const handlers = new Map<Message["type"], MessageHandler<Message>>()
@@ -42,14 +42,15 @@ export class MarabuPeer extends Peer {
     else {
       socket.on('connect', () => this.onConnect())
     }
+    // handle internal socket errors by closing the connection and without informing peer
     socket.on('error', err => {
-      this.sendError('INTERNAL_ERROR', `Socket produced error: ${err}`)
+      this.error(`Socket produced error: ${err}`, 'INTERNAL_ERROR', false)
     })
     socket.on('timeout', () => {
-      this.sendError('INTERNAL_ERROR', `Socket timed out`)
+      this.error(`Socket timed out`, 'INTERNAL_ERROR', false)
     })
     socket.on('finish', () => {
-      this.sendError('INTERNAL_ERROR', `Socket finished`)
+      this.error(`Socket finished`, 'INTERNAL_ERROR', false)
     })
   }
   onConnect() {
@@ -81,7 +82,7 @@ export class MarabuPeer extends Peer {
   protected override onParseError(description: string) {
     this.error(description, 'INVALID_FORMAT')
   }
-  dispatchMessage(message: Message) {
+  async dispatchMessage(message: Message) {
     const handler = handlers.get(message.type)
     if (!this.handshook && message.type !== 'hello') {
       return this.error(`Received a message of type "${message.type}" prior to handshake`, 'INVALID_HANDSHAKE')
@@ -90,10 +91,15 @@ export class MarabuPeer extends Peer {
       return this.error(`No registered handler to handle message ${message}`)
     }
     this.log.debug(`Using handler ${handler} for message`)
-    handler.call(this, message)
+    try {
+      await handler.call(this, message)
+    }
+    catch (e: any) {
+      this.log.warn(`Handler failed to handle message ${message}`)
+    }
   }
   @handle('hello')
-  handleHello(message: HelloMessage) {
+  async handleHello(message: HelloMessage) {
     this.log.info(`Peer handshook with agent "${message.agent}" and version ${message.version}`)
     if (!semver.satisfies(message.version, PROTOCOL_COMPATIBLE_VERSIONS)) {
       return this.error(`Peer is running incompatible version ${message.version}`, 'INVALID_FORMAT')
@@ -102,18 +108,18 @@ export class MarabuPeer extends Peer {
     this.log.info('Handshake completed')
   }
   @handle('getpeers')
-  handleGetPeers(_: GetPeersMessage) {
+  async handleGetPeers(_: GetPeersMessage) {
     this.log.info(`Peer requested our peers`)
     this.sendPeers()
   }
   @handle('peers')
-  handlePeers(message: PeersMessage) {
+  async handlePeers(message: PeersMessage) {
     this.log.info(`Peer reported known peers: ${message.peers}`)
     const peersToStore: string[] = message.peers.slice(0, conf.MAX_PEERS_PER_NEIGHBOUR)
     this.peerManager.addKnownPeers(peersToStore)
   }
   @handle('error')
-  handleError(message: ErrorMessage) {
+  async handleError(message: ErrorMessage) {
     // log remote error and disconnect
     this.error(`Peer reports error ${message.name}: ${message.description}`)
   }
@@ -139,7 +145,17 @@ export class MarabuPeer extends Peer {
   }
   @handle('object')
   async handleObject(message: ObjectMessage) {
-    const [res, err, desc] = await validateObject(message.object)
+    const objectid = hash(message.object)
+
+    if (objectid === undefined) {
+      this.log.warn(`Received unexpected unhashable object ${message.object}`)
+      return
+    }
+    if (await objectManager.has(objectid)) {
+      this.log.info(`Received already known object ${objectid}`)
+      return
+    }
+    const [_, err, desc] = await validateObject(message.object)
 
     if (err !== undefined && desc !== undefined) {
       this.sendError(err, desc)
@@ -149,7 +165,9 @@ export class MarabuPeer extends Peer {
 
     // broadcast
     for (let peer of this.peerManager.connections) {
-      peer.sendIHaveObject(hash(message.object))
+      if (peer !== this) {
+        peer.sendIHaveObject(objectid)
+      }
     }
   }
   sendHello() {
@@ -203,12 +221,14 @@ export class MarabuPeer extends Peer {
     }
     this.sendMessage(errorMessage)
   }
-  protected override error(description: string, name: MarabuError = 'INTERNAL_ERROR') {
-    try {
-      this.sendError(name, description)
-    }
-    catch {
-      this.log.debug(`Failed to inform peer about "${name}" error: ${description}`)
+  protected override error(description: string, name: MarabuError = 'INTERNAL_ERROR', informPeer: boolean = true) {
+    if (informPeer) {
+      try {
+        this.sendError(name, description)
+      }
+      catch {
+        this.log.debug(`Failed to inform peer about "${name}" error: ${description}`)
+      }
     }
     super.error(description)
     this.peerManager.removeConnection(this)

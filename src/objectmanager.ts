@@ -2,7 +2,7 @@ import { blake2s } from '@noble/hashes/blake2.js'
 import canonicalize from 'canonicalize'
 import { type MarabuObject, MarabuObjectSchema, type MarabuError } from './net/protocol'
 import db from './db'
-import { validateTx } from './tx'
+import { validate as validateTx } from './tx'
 import { log } from './log'
 
 export async function validateObject(obj: any):
@@ -17,11 +17,11 @@ export async function validateObject(obj: any):
   }
 }
 
-export function hash(obj: any): string {
+export function hash(obj: any): string | undefined {
   const str = canonicalize(obj)
 
   if (str === undefined) {
-    throw new Error('Unserializable object')
+    return str
   }
 
   return Buffer.from(blake2s(Buffer.from(str, 'utf8'))).toString('hex')
@@ -31,7 +31,7 @@ class ObjectManager {
   constructor() {
   }
   async has(objectid: string) {
-    return await db.has(objectid)
+    return await db.has(`object:${objectid}`)
   }
   async get(objectid: string): Promise<MarabuObject | undefined> {
     const objStr = await db.get(`object:${objectid}`)
@@ -60,9 +60,13 @@ class ObjectManager {
     const str = canonicalize(object)
 
     if (str === undefined) {
-      throw new Error('Unserializable object')
+      throw new Error(`Unserializable object ${object}`)
     }
-    db.put(`object:${hash(object)}`, str)
+    const objectid = hash(object)
+    if (objectid === undefined) {
+      throw new Error(`Unhashable object ${object}`)
+    }
+    await db.put(`object:${objectid}`, str)
   }
 }
 

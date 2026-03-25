@@ -15,9 +15,17 @@ function unsign(tx: MarabuTxObject) {
   return unsignedTx
 }
 
-export async function validateTx(tx: MarabuTxObject):
+export async function validate(tx: MarabuTxObject):
     Promise<[boolean, MarabuError | undefined, string | undefined]> {
   const txid = hash(tx)
+
+  if (txid === undefined) {
+    return [
+      false,
+      'INVALID_FORMAT',
+      `Transaction ${tx} is unhashable`
+    ]
+  }
 
   if (tx.inputs !== undefined) {
     if (tx.height !== undefined) {

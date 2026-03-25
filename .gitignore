@@ -4,6 +4,7 @@ CLAUDE.md
 
 # Kuro Siwo files
 peers.json
+kurosiwo.db/
 
 # dependencies (bun install)
 node_modules
